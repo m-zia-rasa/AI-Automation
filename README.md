@@ -8,7 +8,7 @@ First tenant: the Zeb Hazaragi demo shop. The shop only sends a webhook; if this
 
 ## Status
 
-Stage 1 of 9: project base and a `/api/health` probe. Nothing else is built yet.
+Stages 0-2 of 9 done: project base, `/api/health` probe, and the independent Supabase database (schema in `supabase/migrations`). Webhook intake, AI and notifications are not built yet.
 
 ## Layout
 
