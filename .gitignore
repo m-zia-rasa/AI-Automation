@@ -1,0 +1,17 @@
+# Secrets: keys live only in Vercel Environment Variables
+.env
+.env*.local
+
+node_modules/
+.next/
+out/
+build/
+.vercel/
+*.tsbuildinfo
+coverage/
+
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
