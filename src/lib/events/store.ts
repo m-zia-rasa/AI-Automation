@@ -13,7 +13,7 @@ function readEnv(): SupabaseEnv {
   return { url: url.replace(/\/+$/, ""), key };
 }
 
-async function rest(path: string, init: RequestInit & { prefer?: string } = {}): Promise<Response> {
+export async function rest(path: string, init: RequestInit & { prefer?: string } = {}): Promise<Response> {
   const { url, key } = readEnv();
   const headers: Record<string, string> = {
     apikey: key,
