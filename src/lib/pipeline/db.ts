@@ -28,11 +28,23 @@ export async function claimRun(runId: string): Promise<ClaimedRun | null> {
   }
   if (claimed.length === 0) return null;
 
-  const response = await rest(`runs?id=eq.${runId}&select=id,event:events(type,payload)&limit=1`);
-  const rows = (await response.json()) as Array<{ id: string; event: { type: string; payload: unknown } | null }>;
+  const response = await rest(`runs?id=eq.${runId}&select=id,tenant_id,event:events(type,payload),tenant:tenants(name,settings)&limit=1`);
+  const rows = (await response.json()) as Array<{
+    id: string;
+    tenant_id: string;
+    event: { type: string; payload: unknown } | null;
+    tenant: { name: string; settings: unknown } | null;
+  }>;
   const row = rows[0];
   if (!row || !row.event) throw new Error("run has no event");
-  return { id: row.id, eventType: row.event.type, payload: row.event.payload };
+  return {
+    id: row.id,
+    eventType: row.event.type,
+    payload: row.event.payload,
+    tenantId: row.tenant_id,
+    tenantName: row.tenant?.name ?? "?",
+    settings: row.tenant?.settings ?? {},
+  };
 }
 
 export async function recordStep(runId: string, step: StepRecord): Promise<void> {
@@ -86,4 +98,47 @@ export async function createRerun(runId: string): Promise<{ ok: true; runId: str
     if (error instanceof Error && error.message.includes("409")) return { ok: false, reason: "conflict" };
     throw error;
   }
+}
+
+export interface RetryRow {
+  id: string;
+  status: string;
+  attempt: number;
+  event_id: string;
+  started_at: string;
+}
+
+export interface RetryCandidate {
+  id: string;
+  /** "process": work on this very run. "rerun": create a new attempt first. */
+  mode: "process" | "rerun";
+}
+
+const STUCK_AFTER_MS = 10 * 60 * 1000;
+export const MAX_ATTEMPTS = 3;
+
+/** Picks what the daily job should work on: stuck runs, and failed / degraded runs with attempts left. */
+export function pickRetryCandidates(rows: RetryRow[], nowMs: number): RetryCandidate[] {
+  const latest = new Map<string, RetryRow>();
+  for (const row of rows) {
+    const current = latest.get(row.event_id);
+    if (!current || row.attempt > current.attempt) latest.set(row.event_id, row);
+  }
+  const picked: Array<RetryCandidate & { startedAt: number }> = [];
+  for (const row of latest.values()) {
+    const startedAt = new Date(row.started_at).getTime();
+    const stuck = nowMs - startedAt > STUCK_AFTER_MS;
+    if ((row.status === "queued" || row.status === "running") && stuck) {
+      picked.push({ id: row.id, mode: "process", startedAt });
+    } else if ((row.status === "failed" || row.status === "degraded") && row.attempt < MAX_ATTEMPTS) {
+      picked.push({ id: row.id, mode: "rerun", startedAt });
+    }
+  }
+  return picked.sort((a, b) => a.startedAt - b.startedAt).map(({ id, mode }) => ({ id, mode }));
+}
+
+export async function findRetryCandidates(nowMs: number = Date.now()): Promise<RetryCandidate[]> {
+  const since = new Date(nowMs - 3 * 24 * 60 * 60 * 1000).toISOString();
+  const response = await rest(`runs?select=id,status,attempt,event_id,started_at&started_at=gt.${encodeURIComponent(since)}&order=started_at.desc&limit=300`);
+  return pickRetryCandidates((await response.json()) as RetryRow[], nowMs);
 }

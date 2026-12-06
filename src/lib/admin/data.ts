@@ -1,4 +1,5 @@
 import { rest } from "../events/store.ts";
+import { readChannels } from "../notify/channels.ts";
 
 const SLUG_RE = /^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -12,6 +13,10 @@ export interface TenantSummary {
   active: boolean;
   isDemo: boolean;
   hasSecret: boolean;
+  telegramEnabled: boolean;
+  telegramChatId: string;
+  emailEnabled: boolean;
+  emailTo: string;
 }
 
 export interface RunSummary {
@@ -42,22 +47,30 @@ export interface RunDetail extends RunSummary {
 }
 
 export async function listTenants(): Promise<TenantSummary[]> {
-  const response = await rest("tenants?select=slug,name,active,is_demo,webhook_secret_enc&order=created_at.asc");
+  const response = await rest("tenants?select=slug,name,active,is_demo,webhook_secret_enc,settings&order=created_at.asc");
   const rows = (await response.json()) as Array<{
     slug: string;
     name: string;
     active: boolean;
     is_demo: boolean;
     webhook_secret_enc: string | null;
+    settings: unknown;
   }>;
   // The encrypted secret never leaves this function: pages only learn whether one exists.
-  return rows.map((row) => ({
-    slug: row.slug,
-    name: row.name,
-    active: row.active,
-    isDemo: row.is_demo,
-    hasSecret: Boolean(row.webhook_secret_enc),
-  }));
+  return rows.map((row) => {
+    const channels = readChannels(row.settings);
+    return {
+      slug: row.slug,
+      name: row.name,
+      active: row.active,
+      isDemo: row.is_demo,
+      hasSecret: Boolean(row.webhook_secret_enc),
+      telegramEnabled: channels.telegram.enabled,
+      telegramChatId: channels.telegram.chatId ?? "",
+      emailEnabled: channels.email.enabled,
+      emailTo: channels.email.to ?? "",
+    };
+  });
 }
 
 interface RunRow {
@@ -141,5 +154,21 @@ export async function setTenantSecret(slug: string, encryptedSecret: string): Pr
     method: "PATCH",
     prefer: "return=minimal",
     body: JSON.stringify({ webhook_secret_enc: encryptedSecret, updated_at: new Date().toISOString() }),
+  });
+}
+
+export async function getTenantNotifyInfo(slug: string): Promise<{ name: string; settings: unknown } | null> {
+  if (!isValidSlug(slug)) return null;
+  const response = await rest(`tenants?slug=eq.${encodeURIComponent(slug)}&select=name,settings&limit=1`);
+  const rows = (await response.json()) as Array<{ name: string; settings: unknown }>;
+  return rows[0] ?? null;
+}
+
+export async function setTenantSettings(slug: string, settings: Record<string, unknown>): Promise<void> {
+  if (!isValidSlug(slug)) throw new Error("invalid slug");
+  await rest(`tenants?slug=eq.${encodeURIComponent(slug)}`, {
+    method: "PATCH",
+    prefer: "return=minimal",
+    body: JSON.stringify({ settings, updated_at: new Date().toISOString() }),
   });
 }

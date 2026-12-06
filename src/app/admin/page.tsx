@@ -52,6 +52,10 @@ export default async function AdminPage() {
 
       <section className="mb-10">
         <h2 className="mb-3 text-lg font-semibold text-goldsoft">مشتری‌ها (tenant)</h2>
+        <p className="mb-3 text-xs text-mute">
+          کلیدهای اطلاع‌رسانی در Vercel: تلگرام {process.env.TELEGRAM_BOT_TOKEN ? "✓" : "✗ (TELEGRAM_BOT_TOKEN)"} · ایمیل{" "}
+          {process.env.RESEND_API_KEY ? "✓" : "✗ (RESEND_API_KEY)"} · هوش مصنوعی {process.env.GEMINI_API_KEY ? "✓" : "✗ (GEMINI_API_KEY)"}
+        </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {tenants.map((tenant) => (
             <article key={tenant.slug} className="rounded-2xl border border-line bg-card p-4">
@@ -105,6 +109,48 @@ export default async function AdminPage() {
                     سفارش آزمایشی (با AI)
                   </button>
                 </form>
+
+                <details className="rounded-lg border border-line p-3">
+                  <summary className="cursor-pointer text-sm text-goldsoft">تنظیم اطلاع‌رسانی به ادمین</summary>
+                  <form method="post" action={`/api/admin/tenants/${tenant.slug}/notify-settings`} className="mt-3 space-y-3 text-sm">
+                    <div className="space-y-1">
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" name="telegram_enabled" defaultChecked={tenant.telegramEnabled} />
+                        تلگرام
+                      </label>
+                      <input
+                        name="telegram_chat_id"
+                        defaultValue={tenant.telegramChatId}
+                        placeholder="شناسهٔ چت تلگرام (فقط عدد)"
+                        dir="ltr"
+                        inputMode="numeric"
+                        className="w-full rounded-lg border border-line bg-bg px-3 py-1.5"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="flex items-center gap-2">
+                        <input type="checkbox" name="email_enabled" defaultChecked={tenant.emailEnabled} />
+                        ایمیل
+                      </label>
+                      <input
+                        name="email_to"
+                        type="email"
+                        defaultValue={tenant.emailTo}
+                        placeholder="ایمیل ادمین"
+                        dir="ltr"
+                        className="w-full rounded-lg border border-line bg-bg px-3 py-1.5"
+                      />
+                    </div>
+                    <button type="submit" className={buttonClass}>
+                      ذخیرهٔ تنظیمات
+                    </button>
+                  </form>
+                  <form method="post" action={`/api/admin/tenants/${tenant.slug}/notify-test`} className="mt-2">
+                    <button type="submit" className={buttonClass}>
+                      ارسال پیام آزمایشی
+                    </button>
+                  </form>
+                </details>
 
                 <form method="post" action={`/api/admin/tenants/${tenant.slug}/active`}>
                   <input type="hidden" name="active" value={tenant.active ? "false" : "true"} />

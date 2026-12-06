@@ -145,7 +145,7 @@ export async function generateJson<T>(req: LlmRequest, parse: (text: string) => 
     GROQ_MODELS: process.env.GROQ_MODELS,
   };
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const callTimeoutMs = opts.callTimeoutMs ?? 15_000;
+  const callTimeoutMs = opts.callTimeoutMs ?? 8_000;
   const budgetMs = opts.budgetMs ?? 40_000;
   const memory = opts.memory ?? sharedMemory;
 
