@@ -85,9 +85,24 @@ export default async function AdminPage() {
                   </button>
                 </form>
 
-                <form method="post" action={`/api/admin/tenants/${tenant.slug}/test`}>
-                  <button type="submit" disabled={!tenant.hasSecret || !tenant.active} className={`${buttonClass} disabled:opacity-40`}>
-                    ارسال رویداد آزمایشی
+                <form method="post" action={`/api/admin/tenants/${tenant.slug}/test`} className="flex flex-wrap gap-2">
+                  <button
+                    type="submit"
+                    name="kind"
+                    value="ping"
+                    disabled={!tenant.hasSecret || !tenant.active}
+                    className={`${buttonClass} disabled:opacity-40`}
+                  >
+                    رویداد آزمایشی ساده
+                  </button>
+                  <button
+                    type="submit"
+                    name="kind"
+                    value="order"
+                    disabled={!tenant.hasSecret || !tenant.active}
+                    className={`${buttonClass} disabled:opacity-40`}
+                  >
+                    سفارش آزمایشی (با AI)
                   </button>
                 </form>
 

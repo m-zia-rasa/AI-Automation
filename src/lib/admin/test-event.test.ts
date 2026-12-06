@@ -51,3 +51,12 @@ test("time and status helpers", () => {
   assert.equal(statusLabel("weird"), "weird");
   assert.ok(statusClass("failed").includes("crimson"));
 });
+
+test("fake order test event has the exact shape the AI step needs", async () => {
+  const { buildTestOrderEvent } = await import("./test-event.ts");
+  const { parseOrderData } = await import("../pipeline/order.ts");
+  const event = buildTestOrderEvent(1_800_000_000_000, "abc123");
+  assert.equal(event.type, "order.created");
+  assert.ok(parseOrderData(event.data));
+  assert.match(event.event_id, /^test-order-/);
+});

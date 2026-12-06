@@ -12,6 +12,20 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+function aiResult(run: RunDetail) {
+  for (const step of run.steps) {
+    if (step.name !== "llm" && step.name !== "fallback_template") continue;
+    const detail = step.detail as Record<string, unknown> | null;
+    const summary = typeof detail?.admin_summary === "string" ? detail.admin_summary : null;
+    const message = typeof detail?.customer_message === "string" ? detail.customer_message : null;
+    if (!summary || !message) continue;
+    const provider = typeof detail?.provider === "string" ? detail.provider : null;
+    const model = typeof detail?.model === "string" ? detail.model : null;
+    return { summary, message, provider, model, fixedText: step.name === "fallback_template" };
+  }
+  return null;
+}
+
 export default async function RunPage({ params }: { params: Promise<{ id: string }> }) {
   await requireAdmin();
   const { id } = await params;
@@ -75,11 +89,33 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             </dl>
           </section>
 
+          {(() => {
+            const result = aiResult(run);
+            return result ? (
+              <section className="mb-6 rounded-2xl border border-gold/40 bg-card p-4 text-sm">
+                <h2 className="mb-1 text-lg font-semibold text-goldsoft">نتیجهٔ هوش مصنوعی</h2>
+                <p className="mb-3 text-xs text-mute" dir="ltr">
+                  {result.fixedText ? "fixed template (no AI)" : `${result.provider} · ${result.model}`}
+                </p>
+                <p className="mb-1 text-mute">خلاصه برای ادمین</p>
+                <p className="mb-4 leading-7">{result.summary}</p>
+                <p className="mb-1 text-mute">پیام تأیید برای مشتری</p>
+                <p className="leading-7">{result.message}</p>
+              </section>
+            ) : null;
+          })()}
+
+          <form method="post" action={`/api/admin/runs/${run.id}/rerun`} className="mb-6">
+            <button type="submit" className="rounded-lg border border-line px-3 py-1.5 text-sm text-fg hover:border-gold">
+              {run.status === "queued" ? "پردازش این اجرا" : "اجرای دوباره (ساخت اجرای تازه)"}
+            </button>
+          </form>
+
           <section className="mb-6">
             <h2 className="mb-2 text-lg font-semibold text-goldsoft">مرحله‌ها</h2>
             {run.steps.length === 0 ? (
               <p className="rounded-xl border border-line bg-card px-4 py-4 text-sm text-mute">
-                هنوز مرحله‌ای ثبت نشده (پردازش با هوش مصنوعی در مرحلهٔ بعد اضافه می‌شود).
+                هنوز مرحله‌ای ثبت نشده. اگر این اجرا «در صف» است، چند ثانیه صبر کنید و صفحه را تازه کنید یا «اجرای دوباره» را بزنید.
               </p>
             ) : (
               <ol className="space-y-2">

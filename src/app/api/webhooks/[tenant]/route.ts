@@ -1,12 +1,14 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { handleWebhook } from "@/lib/events/handler";
 import { RateLimiter } from "@/lib/events/rate-limit";
 import { SIGNATURE_HEADER, TIMESTAMP_HEADER } from "@/lib/events/signature";
 import { createRun, deleteEvent, getTenant, insertEvent } from "@/lib/events/store";
+import { runPipeline } from "@/lib/pipeline";
 import { decryptSecret } from "@/lib/tenants/crypto";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+export const maxDuration = 60;
 
 const limiter = new RateLimiter(60, 60_000);
 
@@ -36,6 +38,15 @@ export async function POST(request: Request, context: { params: Promise<{ tenant
         body,
       },
     );
+    // A new run was queued: process it after the answer has been sent (the shop never waits for the AI).
+    const runId = result.status === 202 && typeof result.body.run_id === "string" ? result.body.run_id : null;
+    if (runId) {
+      try {
+        after(() => runPipeline(runId));
+      } catch (error) {
+        console.error("could not schedule the pipeline", error instanceof Error ? error.message : error);
+      }
+    }
     return NextResponse.json(result.body, { status: result.status, headers: result.headers });
   } catch (error) {
     // Details go to the Vercel log only; the caller sees a generic answer.
