@@ -138,7 +138,12 @@ async function callGroq(model: string, key: string, req: LlmRequest, fetchImpl: 
  * answer is unusable). Returns every attempt, so failures are never lost.
  */
 export async function generateJson<T>(req: LlmRequest, parse: (text: string) => T, opts: LlmOptions = {}): Promise<LlmOutcome<T>> {
-  const env: LlmEnv = opts.env ?? process.env;
+  const env: LlmEnv = opts.env ?? {
+    GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+    GROQ_API_KEY: process.env.GROQ_API_KEY,
+    GEMINI_MODELS: process.env.GEMINI_MODELS,
+    GROQ_MODELS: process.env.GROQ_MODELS,
+  };
   const fetchImpl = opts.fetchImpl ?? fetch;
   const callTimeoutMs = opts.callTimeoutMs ?? 15_000;
   const budgetMs = opts.budgetMs ?? 40_000;
